@@ -16,8 +16,34 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     
-    <!-- Ícones Lucide & jsPDF para Lista Oficial -->
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Preconnect & Early Fetch (Modo Link Individual) + Ícones Lucide Defer -->
+    <link rel="preconnect" href="https://sistema.plataformaintegra.com.br" crossorigin>
+    <link rel="preconnect" href="https://w.ibrase.com.br" crossorigin>
+    <link rel="preconnect" href="https://servicodados.ibge.gov.br" crossorigin>
+    <script>
+        (function() {
+            try {
+                var p = String(window.location.pathname || '/').replace(/\/+$/, '').split('/').filter(Boolean);
+                var sp = new URLSearchParams(window.location.search || '');
+                var param = sp.get('nucleo');
+                if (!param && p.length >= 3 && /^[a-z]{1,2}$/i.test(p[0])) param = p[p.length - 1];
+                else if (!param && p.length >= 2 && /^(p|n|e|projeto|nucleo|evento)$/i.test(p[0])) param = p[p.length - 1];
+                if (!param) return;
+                window.__EARLY_NUCLEO_PARAM = param;
+                var inst = 'GASCTPNA';
+                var origin = (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')
+                    ? 'http://127.0.0.1:5173'
+                    : 'https://sistema.plataformaintegra.com.br';
+                var qs = /^\d+$/.test(param)
+                    ? ('instituto=' + inst + '&nucleo_id=' + encodeURIComponent(param))
+                    : ('instituto=' + inst + '&slug=' + encodeURIComponent(param));
+                window.__EARLY_NUCLEO_FETCH = fetch(origin + '/api/public-nucleo-alunos?' + qs, { cache: 'no-store' })
+                    .then(function(r) { return r.ok ? r.json() : null; })
+                    .catch(function() { return null; });
+            } catch (e) {}
+        })();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js" defer onerror="var s=document.createElement('script');s.src='https://unpkg.com/lucide@latest';s.defer=true;s.onload=function(){if(window.lucide)lucide.createIcons();};document.head.appendChild(s);"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
 
@@ -2110,6 +2136,153 @@
         .modal-overlay.active {
             display: flex;
         }
+
+        /* ── Combobox Pesquisável IBGE (Zero Autofill & Seleção Obrigatória) ── */
+        .ibge-combo-wrap {
+            position: relative;
+        }
+        .ibge-combo-btn {
+            width: 100%;
+            min-height: 44px;
+            padding: 10px 36px 10px 13px;
+            background: #ffffff;
+            border: 1.5px solid var(--border-pencil, #cbd5e1);
+            border-radius: var(--radius-input, 8px);
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-main, #0f172a);
+            text-align: left;
+            cursor: pointer;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            box-sizing: border-box;
+        }
+        .ibge-combo-btn:hover:not(:disabled) {
+            border-color: var(--c-verde);
+        }
+        .ibge-combo-btn:focus-visible,
+        .ibge-combo-btn.is-open {
+            outline: none;
+            border-color: var(--c-verde);
+            box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.14);
+        }
+        .ibge-combo-btn:disabled {
+            background: #f8fafc;
+            color: #94a3b8;
+            cursor: not-allowed;
+            opacity: 0.85;
+        }
+        .ibge-combo-btn.is-invalid {
+            border-color: #dc2626 !important;
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14) !important;
+        }
+        .ibge-combo-placeholder {
+            color: #64748b;
+            font-weight: 400;
+        }
+        .ibge-combo-value {
+            color: var(--text-main, #0f172a);
+            font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            display: block;
+            max-width: 100%;
+        }
+        .ibge-combo-chevron {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #64748b;
+            pointer-events: none;
+            transition: transform 0.15s ease;
+        }
+        .ibge-combo-btn.is-open .ibge-combo-chevron {
+            transform: translateY(-50%) rotate(180deg);
+        }
+        .ibge-combo-panel {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: calc(100% + 4px);
+            z-index: 80;
+            background: #ffffff;
+            border: 1.5px solid var(--c-verde);
+            border-radius: var(--radius-input, 8px);
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+            overflow: hidden;
+            box-sizing: border-box;
+            max-width: 100%;
+        }
+        .ibge-combo-panel[hidden] {
+            display: none !important;
+        }
+        .ibge-combo-search-box {
+            padding: 8px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .ibge-combo-search {
+            width: 100%;
+            padding: 8px 11px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-family: inherit;
+            font-size: 16px;
+            color: #0f172a;
+            background: #ffffff;
+            outline: none;
+            box-sizing: border-box;
+        }
+        .ibge-combo-search:focus {
+            border-color: var(--c-verde);
+        }
+        .ibge-combo-list {
+            max-height: 220px;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+        .ibge-combo-option {
+            width: 100%;
+            padding: 10px 13px;
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid #f1f5f9;
+            text-align: left;
+            font-family: inherit;
+            font-size: 14px;
+            color: #0f172a;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-sizing: border-box;
+        }
+        .ibge-combo-option:last-child {
+            border-bottom: none;
+        }
+        .ibge-combo-option:hover,
+        .ibge-combo-option:focus-visible {
+            background: rgba(22, 163, 74, 0.14);
+            outline: none;
+        }
+        .ibge-combo-option.is-selected {
+            background: rgba(22, 163, 74, 0.14);
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .ibge-combo-empty {
+            padding: 14px 12px;
+            font-size: 13px;
+            color: #64748b;
+            text-align: center;
+        }
+
     </style>
 </head>
 <body>
@@ -2397,10 +2570,38 @@
                         </div>
                     </div>
 
-                    <div class="form-group">
-                        <label class="field-label" for="mat_naturalidade">Naturalidade (Cidade / UF de Nascimento): <span class="req">*</span></label>
-                        <input type="text" id="mat_naturalidade" name="naturalidade" class="field-input" required placeholder="Ex: Campos dos Goytacazes - RJ">
+                    <input type="hidden" id="mat_naturalidade" name="naturalidade" value="">
+                    <input type="hidden" id="mat_naturalidade_uf" name="naturalidade_uf" value="">
+                    <input type="hidden" id="mat_naturalidade_cidade" name="naturalidade_cidade" value="">
+                    <div class="fields-grid-2">
+                        <div class="form-group ibge-combo-wrap" style="margin-bottom: 10px;" id="wrap_nat_uf">
+                            <label class="field-label" id="lbl_nat_uf" for="btn_nat_uf_trigger">Estado de Nascimento (UF): <span class="req">*</span></label>
+                            <button type="button" id="btn_nat_uf_trigger" class="ibge-combo-btn" aria-haspopup="listbox" aria-expanded="false">
+                                <span id="btn_nat_uf_label" class="ibge-combo-placeholder">Selecione o estado (UF)…</span>
+                                <svg class="ibge-combo-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                            </button>
+                            <div id="panel_nat_uf" class="ibge-combo-panel" hidden>
+                                <div class="ibge-combo-search-box">
+                                    <input type="search" id="ibge_q_uf" class="ibge-combo-search" placeholder="Pesquisar estado ou UF..." autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-1p-ignore="true" readonly>
+                                </div>
+                                <div id="list_nat_uf" class="ibge-combo-list" role="listbox" aria-labelledby="lbl_nat_uf"></div>
+                            </div>
+                        </div>
+                        <div class="form-group ibge-combo-wrap" style="margin-bottom: 10px;" id="wrap_nat_cidade">
+                            <label class="field-label" id="lbl_nat_cidade" for="btn_nat_cidade_trigger">Cidade de Nascimento (Naturalidade): <span class="req">*</span></label>
+                            <button type="button" id="btn_nat_cidade_trigger" class="ibge-combo-btn" aria-haspopup="listbox" aria-expanded="false" disabled>
+                                <span id="btn_nat_cidade_label" class="ibge-combo-placeholder">Selecione o estado primeiro…</span>
+                                <svg class="ibge-combo-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                            </button>
+                            <div id="panel_nat_cidade" class="ibge-combo-panel" hidden>
+                                <div class="ibge-combo-search-box">
+                                    <input type="search" id="ibge_q_cid" class="ibge-combo-search" placeholder="Pesquisar município (IBGE)..." autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-1p-ignore="true" readonly>
+                                </div>
+                                <div id="list_nat_cidade" class="ibge-combo-list" role="listbox" aria-labelledby="lbl_nat_cidade"></div>
+                            </div>
+                        </div>
                     </div>
+                    <div id="feedback_ibge_nat" style="font-size: 11.5px; color: var(--text-muted); margin: -4px 0 12px 0; min-height: 15px;"></div>
 
                     <div class="fields-grid-2">
                         <div class="form-group" style="margin-bottom: 10px;">
@@ -2547,7 +2748,8 @@
                     <div class="fields-grid-3" style="margin-top: 10px;">
                         <div class="form-group">
                             <label class="field-label" for="mat_cep">CEP: <span class="req">*</span></label>
-                            <input type="tel" id="mat_cep" name="cep" class="field-input" placeholder="00000-000" required>
+                            <input type="tel" id="mat_cep" name="cep" class="field-input" placeholder="00000-000" maxlength="9" autocomplete="postal-code" required>
+                            <div id="feedback_cep_lookup" style="font-size: 11.5px; font-weight: 600; margin-top: 4px; min-height: 15px; color: var(--text-muted);"></div>
                         </div>
                         <div class="form-group" style="grid-column: span 2;">
                             <label class="field-label" for="mat_endereco">Rua / Logradouro: <span class="req">*</span></label>
@@ -2752,11 +2954,11 @@
                         <div class="health-q-header">
                             <span class="health-q-label">8. Possui internet em casa para receber futuros avisos e notificações? <span class="req">*</span></span>
                             <div class="pills-toggle-wrap">
-                                <button type="button" class="pill-btn-yn active-nao" onclick="setHealthOption('net', 'Não')">Não</button>
-                                <button type="button" class="pill-btn-yn" onclick="setHealthOption('net', 'Sim')">Sim</button>
+                                <button type="button" class="pill-btn-yn" onclick="setHealthOption('net', 'Não')">Não</button>
+                                <button type="button" class="pill-btn-yn active-sim" onclick="setHealthOption('net', 'Sim')">Sim</button>
                             </div>
                         </div>
-                        <input type="hidden" id="health_possui_internet" name="possui_internet" value="Não">
+                        <input type="hidden" id="health_possui_internet" name="possui_internet" value="Sim">
                     </div>
 
                     <!-- 9. Envio Opcional de Laudo Médico -->
@@ -2798,7 +3000,7 @@
                     <!-- Resumo Travado em Modo Link Individual de Núcleo -->
                     <div id="blocoNucleoTravado" class="nucleo-locked-summary">
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-                            <span style="font-size:11px;font-weight:800;color:var(--c-verde-escuro);text-transform:uppercase;letter-spacing:0.06em;">Local de treino definido</span>
+                            <span style="font-size:11px;font-weight:800;color:var(--c-verde-escuro);text-transform:uppercase;letter-spacing:0.06em;">Núcleo definido</span>
                             <span id="travadoModalidadePill" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(49,146,68,0.1);border:none;color:var(--c-verde-escuro);">Modalidade</span>
                         </div>
                         <div id="travadoNucleoNome" style="font-size:16px;font-weight:800;color:var(--text-body);"></div>
@@ -3144,7 +3346,7 @@
             atualizarMatricula: 'https://w.ibrase.com.br/webhook/matriculaatualizar',
             enviarSolicitacaoEdicao: 'https://w.ibrase.com.br/webhook/solicitacoes-edicao-post',
             buscarSolicitacoesEdicao: 'https://w.ibrase.com.br/webhook/solicitacoes-edicao-get',
-            consultarCEP: 'https://viacep.com.br/ws/'
+            consultarCEP: 'https://w.ibrase.com.br/webhook/consultarcep'
         };
 
         // === INTEGRA_CONSTANT_MEMORY_BRIDGE_V6_START ===
@@ -4298,6 +4500,7 @@
         document.addEventListener('DOMContentLoaded', () => {
             if (window.lucide) lucide.createIcons();
             setupCPFInput();
+            setupNaturalidadeIBGE();
             setupPhoneMask();
             setupFormNavigation();
             setupCEPAutoLookup();
@@ -4335,8 +4538,14 @@
                 e.preventDefault();
                 alvo.click();
             });
-            garantirCachesCarregados();
-            initIndividualNucleoLinkMode();
+            if (detectarParametroNucleoDaUrl()) {
+                initIndividualNucleoLinkMode();
+                setTimeout(() => { garantirCachesCarregados(); }, 550);
+            } else {
+                garantirCachesCarregados();
+                initIndividualNucleoLinkMode();
+            }
+            window.addEventListener('load', () => { if (window.lucide) lucide.createIcons(); });
         });
 
         // ═══════════════════════════════════════════════════════════════════════════
@@ -4622,6 +4831,10 @@
                     regs.map((a, idx) => renderRow(a, idx)).join('') +
                     `<div class="nucleo-lista-section-hdr is-reserva">Cadastro de Reserva (${ress.length})</div>` +
                     ress.map((a, idx) => renderRow(a, idx)).join('');
+            } else if (filtroTipo === 'todos' && ress.length > 0 && regs.length === 0) {
+                box.innerHTML =
+                    `<div class="nucleo-lista-section-hdr is-reserva">Cadastro de Reserva (${ress.length})</div>` +
+                    ress.map((a, idx) => renderRow(a, idx)).join('');
             } else {
                 box.innerHTML = filtrada.map((a, idx) => renderRow(a, idx)).join('');
             }
@@ -4746,7 +4959,12 @@
 
         function aplicarNucleoIndividualNaTelaInicial(nd, alunos) {
             window._lockedNucleoData = nd;
-            window._lockedNucleoAlunos = Array.isArray(alunos) ? alunos : [];
+            const rawListaAlunos = Array.isArray(alunos) ? alunos : [];
+            const capBase = Math.max(0, Number(nd?.vagas || 0));
+            const jaTemReservaExplicita = rawListaAlunos.some(a => isAlunoReserva(a));
+            window._lockedNucleoAlunos = (capBase > 0 && rawListaAlunos.length > capBase && !jaTemReservaExplicita)
+                ? rawListaAlunos.map((a, idx) => idx >= capBase ? { ...a, tipo_vaga: 'reserva' } : a)
+                : rawListaAlunos;
             const ativoFlag = isNucleoAtivoFlag(nd);
 
             if (nd && nd.id != null) {
@@ -4842,6 +5060,33 @@
             const param = detectarParametroNucleoDaUrl();
             if (!param) return;
             window._lockedNucleoParam = param;
+            const cacheKey = 'cache_public_nucleo_v1_GASCTPNA_' + String(param);
+            let renderedFromCache = false;
+            try {
+                const rawCached = sessionStorage.getItem(cacheKey);
+                if (rawCached) {
+                    const parsed = JSON.parse(rawCached);
+                    if (parsed && parsed.nucleo) {
+                        aplicarNucleoIndividualNaTelaInicial(parsed.nucleo, parsed.alunos || []);
+                        renderedFromCache = true;
+                    }
+                }
+            } catch (eCache) {}
+
+            if (!renderedFromCache) {
+                const titleEl = document.getElementById('consultaHeroTitle');
+                const descEl = document.getElementById('consultaHeroDesc');
+                if (titleEl && !/^\d+$/.test(param)) {
+                    const pretty = decodeURIComponent(String(param))
+                        .replace(/[-_]+/g, ' ')
+                        .replace(/\b\w/g, c => c.toUpperCase());
+                    titleEl.textContent = `Núcleo ${pretty}`;
+                }
+                if (descEl) {
+                    descEl.innerHTML = '<span class="nucleo-hero-instruction">Carregando informações e vagas do núcleo...</span>';
+                }
+            }
+
             const origin = typeof window.getGasctpnaRamOrigin === 'function'
                 ? window.getGasctpnaRamOrigin()
                 : 'https://sistema.plataformaintegra.com.br';
@@ -4849,10 +5094,16 @@
                 ? `instituto=GASCTPNA&nucleo_id=${encodeURIComponent(param)}`
                 : `instituto=GASCTPNA&slug=${encodeURIComponent(param)}`;
             try {
-                const resp = await fetch(`${origin}/api/public-nucleo-alunos?${qs}`, { cache: 'no-store' });
-                if (!resp.ok) return;
-                const json = await resp.json();
+                let json = null;
+                if (window.__EARLY_NUCLEO_PARAM === param && window.__EARLY_NUCLEO_FETCH) {
+                    json = await window.__EARLY_NUCLEO_FETCH;
+                }
+                if (!json || !json.nucleo) {
+                    const resp = await fetch(`${origin}/api/public-nucleo-alunos?${qs}`, { cache: 'no-store' });
+                    if (resp.ok) json = await resp.json();
+                }
                 if (json && json.ok && json.nucleo) {
+                    try { sessionStorage.setItem(cacheKey, JSON.stringify(json)); } catch (eStore) {}
                     aplicarNucleoIndividualNaTelaInicial(json.nucleo, json.alunos || []);
                 }
             } catch (err) {
@@ -6420,6 +6671,381 @@
             }
         }
 
+
+        const UFS_BR_FALLBACK = [
+            { sigla: 'AC', nome: 'Acre' }, { sigla: 'AL', nome: 'Alagoas' }, { sigla: 'AP', nome: 'Amapá' },
+            { sigla: 'AM', nome: 'Amazonas' }, { sigla: 'BA', nome: 'Bahia' }, { sigla: 'CE', nome: 'Ceará' },
+            { sigla: 'DF', nome: 'Distrito Federal' }, { sigla: 'ES', nome: 'Espírito Santo' }, { sigla: 'GO', nome: 'Goiás' },
+            { sigla: 'MA', nome: 'Maranhão' }, { sigla: 'MT', nome: 'Mato Grosso' }, { sigla: 'MS', nome: 'Mato Grosso do Sul' },
+            { sigla: 'MG', nome: 'Minas Gerais' }, { sigla: 'PA', nome: 'Pará' }, { sigla: 'PB', nome: 'Paraíba' },
+            { sigla: 'PR', nome: 'Paraná' }, { sigla: 'PE', nome: 'Pernambuco' }, { sigla: 'PI', nome: 'Piauí' },
+            { sigla: 'RJ', nome: 'Rio de Janeiro' }, { sigla: 'RN', nome: 'Rio Grande do Norte' }, { sigla: 'RS', nome: 'Rio Grande do Sul' },
+            { sigla: 'RO', nome: 'Rondônia' }, { sigla: 'RR', nome: 'Roraima' }, { sigla: 'SC', nome: 'Santa Catarina' },
+            { sigla: 'SP', nome: 'São Paulo' }, { sigla: 'SE', nome: 'Sergipe' }, { sigla: 'TO', nome: 'Tocantins' }
+        ];
+        let _cacheEstadosIBGE = null;
+        let _promiseEstadosIBGE = null;
+        const _cacheCidadesIBGE = {};
+        let _natUfSelecionada = null;
+        let _natCidadeSelecionada = '';
+        let _ibgeSetupDone = false;
+
+        function normalizarTextoBuscaIBGE(v) {
+            return String(v || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .trim();
+        }
+
+        function syncNaturalidadeHidden() {
+            const ufEl = document.getElementById('mat_naturalidade_uf');
+            const cidEl = document.getElementById('mat_naturalidade_cidade');
+            const hidEl = document.getElementById('mat_naturalidade');
+            const uf = _natUfSelecionada?.sigla ? String(_natUfSelecionada.sigla).trim().toUpperCase() : '';
+            const cid = String(_natCidadeSelecionada || '').trim();
+            if (ufEl) ufEl.value = uf;
+            if (cidEl) cidEl.value = cid;
+            if (hidEl) hidEl.value = (uf && cid) ? `${cid} - ${uf}` : '';
+            return hidEl ? hidEl.value : '';
+        }
+
+        function atualizarVisualTriggersIBGE() {
+            const ufBtn = document.getElementById('btn_nat_uf_trigger');
+            const ufLbl = document.getElementById('btn_nat_uf_label');
+            const cidBtn = document.getElementById('btn_nat_cidade_trigger');
+            const cidLbl = document.getElementById('btn_nat_cidade_label');
+            if (ufLbl) {
+                if (_natUfSelecionada?.sigla) {
+                    ufLbl.textContent = `${_natUfSelecionada.nome} (${_natUfSelecionada.sigla})`;
+                    ufLbl.className = 'ibge-combo-value';
+                    ufBtn?.classList.remove('is-invalid');
+                } else {
+                    ufLbl.textContent = 'Selecione o estado (UF)…';
+                    ufLbl.className = 'ibge-combo-placeholder';
+                }
+            }
+            if (cidBtn && cidLbl) {
+                if (!_natUfSelecionada?.sigla) {
+                    cidBtn.disabled = true;
+                    cidLbl.textContent = 'Selecione o estado primeiro…';
+                    cidLbl.className = 'ibge-combo-placeholder';
+                } else {
+                    cidBtn.disabled = false;
+                    if (_natCidadeSelecionada) {
+                        cidLbl.textContent = _natCidadeSelecionada;
+                        cidLbl.className = 'ibge-combo-value';
+                        cidBtn.classList.remove('is-invalid');
+                    } else {
+                        cidLbl.textContent = `Pesquisar e selecionar cidade (${_natUfSelecionada.sigla})…`;
+                        cidLbl.className = 'ibge-combo-placeholder';
+                    }
+                }
+            }
+            syncNaturalidadeHidden();
+        }
+
+        function fecharTodosPaineisIBGE() {
+            ['uf', 'cidade'].forEach(kind => {
+                const panel = document.getElementById(kind === 'uf' ? 'panel_nat_uf' : 'panel_nat_cidade');
+                const btn = document.getElementById(kind === 'uf' ? 'btn_nat_uf_trigger' : 'btn_nat_cidade_trigger');
+                const inp = document.getElementById(kind === 'uf' ? 'ibge_q_uf' : 'ibge_q_cid');
+                if (panel) panel.hidden = true;
+                if (btn) {
+                    btn.classList.remove('is-open');
+                    btn.setAttribute('aria-expanded', 'false');
+                }
+                if (inp) {
+                    inp.readOnly = true;
+                    inp.value = '';
+                }
+            });
+        }
+
+        function renderListaEstadosIBGE(filtro = '') {
+            const listEl = document.getElementById('list_nat_uf');
+            if (!listEl) return;
+            const lista = (_cacheEstadosIBGE && _cacheEstadosIBGE.length > 0) ? _cacheEstadosIBGE : UFS_BR_FALLBACK;
+            const termo = normalizarTextoBuscaIBGE(filtro);
+            const filtrados = termo
+                ? lista.filter(e => normalizarTextoBuscaIBGE(`${e.nome} ${e.sigla}`).includes(termo))
+                : lista;
+
+            if (filtrados.length === 0) {
+                listEl.innerHTML = '<div class="ibge-combo-empty">Nenhum estado encontrado para essa pesquisa.</div>';
+                return;
+            }
+            listEl.innerHTML = '';
+            filtrados.forEach(e => {
+                const opt = document.createElement('button');
+                opt.type = 'button';
+                opt.className = 'ibge-combo-option' + (_natUfSelecionada?.sigla === e.sigla ? ' is-selected' : '');
+                opt.setAttribute('role', 'option');
+                opt.setAttribute('aria-selected', _natUfSelecionada?.sigla === e.sigla ? 'true' : 'false');
+                opt.innerHTML = `<span>${escapeHTML(e.nome)}</span><span style="font-size:12px;font-weight:700;color:#64748b;">${escapeHTML(e.sigla)}</span>`;
+                opt.onclick = async () => {
+                    _natUfSelecionada = { sigla: e.sigla, nome: e.nome };
+                    _natCidadeSelecionada = '';
+                    fecharTodosPaineisIBGE();
+                    atualizarVisualTriggersIBGE();
+                    await carregarCidadesIBGE(e.sigla, '');
+                    abrirPainelIBGE('cidade');
+                };
+                listEl.appendChild(opt);
+            });
+        }
+
+        function renderListaCidadesIBGE(filtro = '') {
+            const listEl = document.getElementById('list_nat_cidade');
+            if (!listEl) return;
+            const uf = _natUfSelecionada?.sigla;
+            if (!uf) {
+                listEl.innerHTML = '<div class="ibge-combo-empty">Selecione primeiro o estado de nascimento.</div>';
+                return;
+            }
+            const cidades = _cacheCidadesIBGE[uf];
+            if (!cidades) {
+                listEl.innerHTML = `<div class="ibge-combo-empty">Carregando municípios de ${escapeHTML(uf)} na API do IBGE…</div>`;
+                return;
+            }
+            if (cidades.length === 0) {
+                listEl.innerHTML = '<div class="ibge-combo-empty">Não foi possível carregar os municípios do IBGE.</div>';
+                return;
+            }
+            const termo = normalizarTextoBuscaIBGE(filtro);
+            const filtrados = termo
+                ? cidades.filter(c => normalizarTextoBuscaIBGE(c).includes(termo))
+                : cidades;
+
+            if (filtrados.length === 0) {
+                listEl.innerHTML = '<div class="ibge-combo-empty">Nenhuma cidade oficial encontrada no IBGE. Selecione na lista.</div>';
+                return;
+            }
+            listEl.innerHTML = '';
+            filtrados.slice(0, 120).forEach(nome => {
+                const opt = document.createElement('button');
+                opt.type = 'button';
+                opt.className = 'ibge-combo-option' + (_natCidadeSelecionada === nome ? ' is-selected' : '');
+                opt.setAttribute('role', 'option');
+                opt.setAttribute('aria-selected', _natCidadeSelecionada === nome ? 'true' : 'false');
+                opt.textContent = nome;
+                opt.onclick = () => {
+                    _natCidadeSelecionada = nome;
+                    fecharTodosPaineisIBGE();
+                    atualizarVisualTriggersIBGE();
+                };
+                listEl.appendChild(opt);
+            });
+            if (filtrados.length > 120) {
+                const hint = document.createElement('div');
+                hint.className = 'ibge-combo-empty';
+                hint.textContent = `Mostrando 120 de ${filtrados.length} municípios — digite para refinar a busca.`;
+                listEl.appendChild(hint);
+            }
+        }
+
+        async function abrirPainelIBGE(kind) {
+            const isUf = kind === 'uf';
+            const panel = document.getElementById(isUf ? 'panel_nat_uf' : 'panel_nat_cidade');
+            const btn = document.getElementById(isUf ? 'btn_nat_uf_trigger' : 'btn_nat_cidade_trigger');
+            const inp = document.getElementById(isUf ? 'ibge_q_uf' : 'ibge_q_cid');
+            if (!panel || !btn || btn.disabled) return;
+            const willOpen = panel.hidden;
+            fecharTodosPaineisIBGE();
+            if (!willOpen) return;
+
+            panel.hidden = false;
+            btn.classList.add('is-open');
+            btn.setAttribute('aria-expanded', 'true');
+            if (isUf) {
+                await carregarEstadosIBGE();
+                renderListaEstadosIBGE('');
+            } else {
+                if (_natUfSelecionada?.sigla && !_cacheCidadesIBGE[_natUfSelecionada.sigla]) {
+                    renderListaCidadesIBGE('');
+                    await carregarCidadesIBGE(_natUfSelecionada.sigla, '');
+                }
+                renderListaCidadesIBGE('');
+            }
+            if (inp) {
+                inp.value = '';
+                inp.readOnly = false;
+                setTimeout(() => inp.focus(), 20);
+            }
+        }
+
+        function resetNaturalidadeIBGE() {
+            _natUfSelecionada = null;
+            _natCidadeSelecionada = '';
+            fecharTodosPaineisIBGE();
+            atualizarVisualTriggersIBGE();
+            const fbEl = document.getElementById('feedback_ibge_nat');
+            if (fbEl) fbEl.textContent = '';
+            document.getElementById('btn_nat_uf_trigger')?.classList.remove('is-invalid');
+            document.getElementById('btn_nat_cidade_trigger')?.classList.remove('is-invalid');
+        }
+        window.resetNaturalidadeIBGE = resetNaturalidadeIBGE;
+
+        async function carregarEstadosIBGE() {
+            if (_cacheEstadosIBGE && _cacheEstadosIBGE.length > 0) return _cacheEstadosIBGE;
+            if (!_promiseEstadosIBGE) {
+                _promiseEstadosIBGE = (async () => {
+                    try {
+                        const r = await fetch('https://servicodados.ibge.gov.br/api/v1/localidades/estados?orderBy=nome', { cache: 'force-cache' });
+                        const arr = await r.json();
+                        if (Array.isArray(arr) && arr.length > 0) {
+                            _cacheEstadosIBGE = arr.map(e => ({ sigla: String(e.sigla).toUpperCase(), nome: e.nome }));
+                            return _cacheEstadosIBGE;
+                        }
+                    } catch (err) {
+                        console.warn('[IBGE] Falha ao carregar estados, usando lista oficial:', err);
+                    }
+                    _cacheEstadosIBGE = UFS_BR_FALLBACK;
+                    return _cacheEstadosIBGE;
+                })();
+            }
+            return _promiseEstadosIBGE;
+        }
+
+        async function carregarCidadesIBGE(uf, preSelecionarCidade = '') {
+            const fbEl = document.getElementById('feedback_ibge_nat');
+            const ufNorm = String(uf || '').trim().toUpperCase();
+            if (!ufNorm) {
+                _natCidadeSelecionada = '';
+                atualizarVisualTriggersIBGE();
+                if (fbEl) fbEl.textContent = '';
+                return [];
+            }
+
+            if (fbEl) fbEl.textContent = `Consultando municípios de ${ufNorm} na API oficial do IBGE...`;
+
+            try {
+                let cidades = _cacheCidadesIBGE[ufNorm];
+                if (!cidades) {
+                    const resp = await fetch(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${encodeURIComponent(ufNorm)}/municipios?orderBy=nome`, { cache: 'force-cache' });
+                    const arr = await resp.json();
+                    cidades = Array.isArray(arr) ? arr.map(c => c.nome) : [];
+                    if (cidades.length > 0) _cacheCidadesIBGE[ufNorm] = cidades;
+                }
+
+                if (cidades.length > 0) {
+                    if (fbEl) fbEl.textContent = `${cidades.length} municípios de ${ufNorm} disponíveis na API oficial do IBGE.`;
+                } else if (fbEl) {
+                    fbEl.textContent = 'Não foi possível carregar os municípios desse estado no IBGE.';
+                }
+
+                if (preSelecionarCidade && cidades.length > 0) {
+                    const alvo = normalizarTextoBuscaIBGE(preSelecionarCidade);
+                    const match = cidades.find(nome => normalizarTextoBuscaIBGE(nome) === alvo);
+                    _natCidadeSelecionada = match || '';
+                }
+                atualizarVisualTriggersIBGE();
+                if (!document.getElementById('panel_nat_cidade')?.hidden) {
+                    renderListaCidadesIBGE(document.getElementById('ibge_q_cid')?.value || '');
+                }
+                return cidades;
+            } catch (e) {
+                console.warn('[IBGE] Falha ao carregar cidades:', e);
+                _natCidadeSelecionada = '';
+                atualizarVisualTriggersIBGE();
+                if (fbEl) fbEl.textContent = 'Falha ao consultar o IBGE no momento. Tente novamente.';
+                return [];
+            }
+        }
+
+        async function setNaturalidadeIBGE(rawVal) {
+            const txt = String(rawVal || '').trim();
+            if (!txt) {
+                resetNaturalidadeIBGE();
+                return;
+            }
+            const listaEstados = await carregarEstadosIBGE();
+            let uf = '';
+            let cidade = '';
+            const m = txt.match(/^(.+?)\s*(?:-|\/|,|\()\s*([A-Za-z]{2})\)?\s*$/);
+            if (m) {
+                cidade = m[1].trim();
+                uf = m[2].toUpperCase();
+            } else {
+                resetNaturalidadeIBGE();
+                return;
+            }
+            const ufObj = (listaEstados || UFS_BR_FALLBACK).find(e => e.sigla === uf);
+            if (!ufObj) {
+                resetNaturalidadeIBGE();
+                return;
+            }
+            _natUfSelecionada = ufObj;
+            _natCidadeSelecionada = '';
+            atualizarVisualTriggersIBGE();
+            await carregarCidadesIBGE(ufObj.sigla, cidade);
+            if (!_natCidadeSelecionada) {
+                atualizarVisualTriggersIBGE();
+            }
+        }
+        window.setNaturalidadeIBGE = setNaturalidadeIBGE;
+
+        function validarNaturalidadeIBGEEstrita() {
+            const ufBtn = document.getElementById('btn_nat_uf_trigger');
+            const cidBtn = document.getElementById('btn_nat_cidade_trigger');
+            const uf = _natUfSelecionada?.sigla || '';
+            const cid = _natCidadeSelecionada || '';
+            if (!uf) {
+                ufBtn?.classList.add('is-invalid');
+                if (typeof animarErroCampo === 'function' && ufBtn) animarErroCampo(ufBtn);
+                alert('Selecione o Estado de Nascimento (UF) na lista oficial do IBGE.');
+                ufBtn?.focus();
+                abrirPainelIBGE('uf');
+                return false;
+            }
+            const cidadesUf = _cacheCidadesIBGE[uf];
+            const validaNoIbge = !Array.isArray(cidadesUf) || cidadesUf.length === 0 || cidadesUf.includes(cid);
+            if (!cid || !validaNoIbge) {
+                cidBtn?.classList.add('is-invalid');
+                if (typeof animarErroCampo === 'function' && cidBtn) animarErroCampo(cidBtn);
+                alert('Selecione uma Cidade de Nascimento (Naturalidade) válida na lista oficial do IBGE.');
+                cidBtn?.focus();
+                abrirPainelIBGE('cidade');
+                return false;
+            }
+            syncNaturalidadeHidden();
+            return true;
+        }
+        window.validarNaturalidadeIBGEEstrita = validarNaturalidadeIBGEEstrita;
+
+        function setupNaturalidadeIBGE() {
+            if (_ibgeSetupDone) return;
+            const ufBtn = document.getElementById('btn_nat_uf_trigger');
+            const cidBtn = document.getElementById('btn_nat_cidade_trigger');
+            const ufQ = document.getElementById('ibge_q_uf');
+            const cidQ = document.getElementById('ibge_q_cid');
+            if (!ufBtn || !cidBtn) return;
+            _ibgeSetupDone = true;
+
+            carregarEstadosIBGE();
+            resetNaturalidadeIBGE();
+
+            ufBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                abrirPainelIBGE('uf');
+            });
+            cidBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                abrirPainelIBGE('cidade');
+            });
+            ufQ?.addEventListener('input', () => renderListaEstadosIBGE(ufQ.value));
+            cidQ?.addEventListener('input', () => renderListaCidadesIBGE(cidQ.value));
+            ufQ?.addEventListener('click', (e) => e.stopPropagation());
+            cidQ?.addEventListener('click', (e) => e.stopPropagation());
+            document.getElementById('panel_nat_uf')?.addEventListener('click', (e) => e.stopPropagation());
+            document.getElementById('panel_nat_cidade')?.addEventListener('click', (e) => e.stopPropagation());
+
+            document.addEventListener('click', () => fecharTodosPaineisIBGE());
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') fecharTodosPaineisIBGE();
+            });
+        }
+
         function setupChkMesmoWhatsapp() {
             const chk = document.getElementById('chk_mesmo_whatsapp_resp');
             if (!chk) return;
@@ -7354,7 +7980,7 @@
 
                 preencherSelect('mat_sexo', mat.sexo);
                 preencherSelect('mat_raca', mat.raca);
-                preencher('mat_naturalidade', mat.naturalidade || '');
+                if (typeof setNaturalidadeIBGE === 'function') await setNaturalidadeIBGE(mat.naturalidade || '');
                 const whatsEdFmt = formatarTelefoneValor(mat.whatsapp);
                 preencher('mat_whatsapp', whatsEdFmt);
                 preencher('mat_whatsapp_confirm', whatsEdFmt);
@@ -7849,7 +8475,7 @@
             preencher('mat_nome_social', rec.nome_social || ultimaMat.nome_social);
             preencherSelect('mat_sexo', rec.sexo || ultimaMat.sexo);
             preencherSelect('mat_raca', rec.raca || ultimaMat.raca);
-            preencher('mat_naturalidade', rec.naturalidade || ultimaMat.naturalidade);
+            if (typeof resetNaturalidadeIBGE === 'function') resetNaturalidadeIBGE();
 
             // === Contato ===
             const whatsCarregadoFmt = formatarTelefoneValor(rec.whatsapp || ultimaMat.whatsapp);
@@ -8437,6 +9063,8 @@
                 delete payload.email_confirm;
                 delete payload.whatsapp_confirm;
                 delete payload.resp_whatsapp_confirm;
+                delete payload.naturalidade_uf;
+                delete payload.naturalidade_cidade;
 
                 // Coleta de respostas das perguntas complementares/extras
                 const respostasExtras = {};
@@ -8761,6 +9389,11 @@
                     }
                     nomeInput.value = valNome.nome;
                 } // Padroniza visualmente em Title Case
+
+                // 1b. Validação estrita de Naturalidade (UF + Cidade oficiais do IBGE, sem preenchimento salvo)
+                if (typeof validarNaturalidadeIBGEEstrita === 'function' && !validarNaturalidadeIBGEEstrita()) {
+                    return false;
+                }
 
                 // 2. Validação estrita de Telefone / WhatsApp do Participante + Confirmação 2x
                 const w = document.getElementById('mat_whatsapp');
@@ -9336,30 +9969,146 @@
             };
         }
 
-        // ── Auto-busca de CEP via ViaCEP ──
+        // ── Auto-busca instantânea de CEP via Hub do Desenvolvedor (com fallback automático) ──
         function setupCEPAutoLookup() {
             const cepInput = document.getElementById('mat_cep');
+            const fbCep = document.getElementById('feedback_cep_lookup');
             if (!cepInput) return;
 
-            cepInput.addEventListener('blur', async () => {
-                const cep = cepInput.value.replace(/\D/g, '');
-                if (cep.length === 8) {
-                    try {
-                        const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
-                        const d = await r.json();
-                        if (!d.erro) {
-                            if (d.logradouro) document.getElementById('mat_endereco').value = d.logradouro;
-                            if (d.bairro) document.getElementById('mat_bairro').value = d.bairro;
-                            if (d.localidade) document.getElementById('mat_cidade').value = d.localidade;
-                            if (d.uf && document.getElementById('mat_uf')) document.getElementById('mat_uf').value = d.uf.toUpperCase();
-                            if (d.complemento && document.getElementById('mat_complemento') && !document.getElementById('mat_complemento').value) {
-                                document.getElementById('mat_complemento').value = d.complemento;
-                            }
-                            document.getElementById('mat_numero').focus();
+            let _ultimoCepConsultado = '';
+            let _cepAbortCtrl = null;
+
+            function setCepFeedback(texto, cor = 'var(--text-muted)') {
+                if (!fbCep) return;
+                fbCep.style.color = cor;
+                fbCep.textContent = texto || '';
+            }
+
+            async function buscarEnderecoPorCep(cepDigits, signal) {
+                // 1. Primário: Hub do Desenvolvedor via N8N
+                try {
+                    const rHub = await fetch(`${API.consultarCEP}?cep=${cepDigits}`, { signal, cache: 'no-store' });
+                    if (rHub.ok) {
+                        const raw = await rHub.json();
+                        const item = Array.isArray(raw) ? raw[0] : raw;
+                        const res = (item && typeof item === 'object' && item.result && typeof item.result === 'object') ? item.result : item;
+                        if (item && item.status !== false && !item.erro && res && (res.logradouro || res.localidade || res.cidade || res.bairro)) {
+                            return {
+                                logradouro: res.logradouro || res.endereco || '',
+                                bairro: res.bairro || '',
+                                localidade: res.localidade || res.cidade || '',
+                                uf: (res.uf || res.estado || '').toUpperCase(),
+                                complemento: res.complemento || '',
+                                origem: 'Hub do Desenvolvedor',
+                            };
                         }
-                    } catch(e) {
-                        console.warn('Falha no ViaCEP:', e);
                     }
+                } catch (err) {
+                    if (err && err.name === 'AbortError') throw err;
+                    console.warn('[CEP] Falha no Hub do Desenvolvedor:', err);
+                }
+
+                // 2. Fallback 1: AwesomeAPI
+                try {
+                    const rAw = await fetch(`https://cep.awesomeapi.com.br/json/${cepDigits}`, { signal, cache: 'no-store' });
+                    if (rAw.ok) {
+                        const aw = await rAw.json();
+                        if (aw && !aw.status && (aw.address || aw.city || aw.district)) {
+                            return {
+                                logradouro: aw.address || aw.address_name || '',
+                                bairro: aw.district || '',
+                                localidade: aw.city || '',
+                                uf: (aw.state || '').toUpperCase(),
+                                complemento: '',
+                                origem: 'AwesomeAPI',
+                            };
+                        }
+                    }
+                } catch (err) {
+                    if (err && err.name === 'AbortError') throw err;
+                }
+
+                // 3. Fallback 2: ViaCEP
+                try {
+                    const rVia = await fetch(`https://viacep.com.br/ws/${cepDigits}/json/`, { signal, cache: 'no-store' });
+                    if (rVia.ok) {
+                        const v = await rVia.json();
+                        if (v && !v.erro && (v.logradouro || v.localidade || v.bairro)) {
+                            return {
+                                logradouro: v.logradouro || '',
+                                bairro: v.bairro || '',
+                                localidade: v.localidade || '',
+                                uf: (v.uf || '').toUpperCase(),
+                                complemento: v.complemento || '',
+                                origem: 'ViaCEP',
+                            };
+                        }
+                    }
+                } catch (err) {
+                    if (err && err.name === 'AbortError') throw err;
+                }
+
+                return null;
+            }
+
+            async function consultarCepInstantaneo(cepDigits, { focusNumero = true, force = false } = {}) {
+                if (!cepDigits || cepDigits.length !== 8) return;
+                if (!force && cepDigits === _ultimoCepConsultado) return;
+                _ultimoCepConsultado = cepDigits;
+
+                if (_cepAbortCtrl) _cepAbortCtrl.abort();
+                _cepAbortCtrl = new AbortController();
+                const signal = _cepAbortCtrl.signal;
+
+                setCepFeedback('Consultando CEP via Hub do Desenvolvedor...', '#b45309');
+
+                try {
+                    const d = await buscarEnderecoPorCep(cepDigits, signal);
+                    if (signal.aborted) return;
+                    if (d) {
+                        if (d.logradouro && document.getElementById('mat_endereco')) document.getElementById('mat_endereco').value = d.logradouro;
+                        if (d.bairro && document.getElementById('mat_bairro')) document.getElementById('mat_bairro').value = d.bairro;
+                        if (d.localidade && document.getElementById('mat_cidade')) document.getElementById('mat_cidade').value = d.localidade;
+                        if (d.uf && document.getElementById('mat_uf')) document.getElementById('mat_uf').value = d.uf;
+                        if (d.complemento && document.getElementById('mat_complemento') && !document.getElementById('mat_complemento').value) {
+                            document.getElementById('mat_complemento').value = d.complemento;
+                        }
+                        setCepFeedback(`Endereço preenchido automaticamente (${d.origem}).`, '#0f766e');
+                        if (focusNumero) {
+                            const numEl = document.getElementById('mat_numero');
+                            if (numEl && !numEl.value) numEl.focus();
+                        }
+                    } else {
+                        setCepFeedback('CEP não localizado automaticamente. Preencha o endereço manualmente.', '#b45309');
+                    }
+                } catch (e) {
+                    if (e && e.name === 'AbortError') return;
+                    console.warn('Falha ao consultar CEP:', e);
+                    setCepFeedback('Não foi possível consultar o CEP. Preencha o endereço manualmente.', '#b45309');
+                }
+            }
+
+            window.consultarCepInstantaneo = consultarCepInstantaneo;
+
+            cepInput.addEventListener('input', () => {
+                const digits = cepInput.value.replace(/\D/g, '').slice(0, 8);
+                cepInput.value = digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
+                if (digits.length === 8) {
+                    consultarCepInstantaneo(digits, { focusNumero: true });
+                } else {
+                    _ultimoCepConsultado = '';
+                    if (_cepAbortCtrl) {
+                        _cepAbortCtrl.abort();
+                        _cepAbortCtrl = null;
+                    }
+                    setCepFeedback('');
+                }
+            });
+
+            cepInput.addEventListener('blur', () => {
+                const digits = cepInput.value.replace(/\D/g, '');
+                if (digits.length === 8 && digits !== _ultimoCepConsultado) {
+                    consultarCepInstantaneo(digits, { focusNumero: false });
                 }
             });
         }
@@ -9456,6 +10205,8 @@
             atualizarEstadoSemNumero('');
             toggleComplementoObrigatorio(false);
             setHealthOption('docs', 'Não');
+            setHealthOption('net', 'Sim');
+            if (typeof resetNaturalidadeIBGE === 'function') resetNaturalidadeIBGE();
             if (typeof resetDocDropzone === 'function') resetDocDropzone();
             if (document.getElementById('mat_complemento')) document.getElementById('mat_complemento').value = '';
             document.getElementById('inputCPF').focus();
@@ -9838,6 +10589,7 @@
                 window._uploadedDocUrls = [];
                 const urlInput = document.getElementById('laudo_medico_url');
                 if (urlInput) urlInput.value = '';
+                setHealthOption('net', 'Sim');
                 if (typeof window.syncNomeSocialUI === 'function') window.syncNomeSocialUI();
             }
 
@@ -9882,10 +10634,11 @@
                     ['alerg', mat.possui_alergias ?? ex.possui_alergias, 'possui_alergias_detalhes', mat.possui_alergias_detalhes ?? ex.possui_alergias_detalhes],
                     ['aux', mat.auxilio_governamental ?? ex.auxilio_governamental, 'auxilio_governamental_detalhes', mat.auxilio_governamental_detalhes ?? ex.auxilio_governamental_detalhes],
                     ['rural', mat.zona_rural ?? ex.zona_rural, null, null],
-                    ['net', mat.possui_internet ?? ex.possui_internet ?? 'Não', null, null]
+                    ['net', (mat.possui_internet ?? ex.possui_internet) || 'Sim', null, null]
                 ];
                 qMap.forEach(([qKey, rawVal, detName, detVal]) => {
-                    const norm = String(rawVal || 'Não').trim().toLowerCase() === 'sim' ? 'Sim' : 'Não';
+                    const defaultQ = qKey === 'net' ? 'Sim' : 'Não';
+                    const norm = String(rawVal || defaultQ).trim().toLowerCase() === 'sim' ? 'Sim' : 'Não';
                     setHealthOption(qKey, norm);
                     if (detName && detVal) {
                         const inp = document.querySelector(`input[name="${detName}"]`);
