@@ -3498,20 +3498,14 @@
 
                         const endpoint = 'https://w.ibrase.com.br/webhook/matricula-telemetria';
                         const payloadJson = JSON.stringify(pacoteFinal);
-                        let enviado = false;
-                        if (navigator.sendBeacon) {
-                            try {
-                                enviado = navigator.sendBeacon(endpoint, new Blob([payloadJson], { type: 'application/json' }));
-                            } catch(e) { enviado = false; }
-                        }
-                        if (!enviado) {
-                            fetch(endpoint, {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: payloadJson,
-                                keepalive: true
-                            }).catch(() => {});
-                        }
+                        fetch(endpoint, {
+                            method: 'POST',
+                            mode: 'cors',
+                            credentials: 'omit',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: payloadJson,
+                            keepalive: true
+                        }).catch(() => {});
                         console.log('[Telemetria] Pacote forense despachado com sucesso para a matrícula #' + matriculaId);
                     } catch(errTelemetria) {
                         console.warn('[Telemetria] Falha silenciosa no envio:', errTelemetria);
