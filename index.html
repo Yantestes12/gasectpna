@@ -4681,15 +4681,16 @@
             const subTxt = document.getElementById('etapa3SubtitleText');
 
             const selCid = document.getElementById('select_cidade_filtro');
-            if (selCid && nd.cidade) {
-                const exists = Array.from(selCid.options).some(o => o.value === nd.cidade);
+            const cidVal = nd.cidade || nd.bairro || nd.nome || 'Local do Núcleo';
+            if (selCid && cidVal) {
+                const exists = Array.from(selCid.options).some(o => o.value === cidVal);
                 if (!exists) {
                     const opt = document.createElement('option');
-                    opt.value = nd.cidade;
-                    opt.textContent = nd.cidade;
+                    opt.value = cidVal;
+                    opt.textContent = cidVal;
                     selCid.appendChild(opt);
                 }
-                selCid.value = nd.cidade;
+                selCid.value = cidVal;
             }
 
             if (document.getElementById('hidden_modalidade_id')) {
@@ -4733,6 +4734,16 @@
 
         function isLockedNucleoPausado() {
             return Boolean(window._lockedNucleoData) && !isNucleoAtivoFlag(window._lockedNucleoData);
+        }
+
+        function isLockedNucleoEsgotado() {
+            const nd = window._lockedNucleoData;
+            if (!nd) return false;
+            if (nd.esgotado === true) return true;
+            if (typeof calcularVagasNucleo === 'function') {
+                return Boolean(calcularVagasNucleo(nd)?.esgotado);
+            }
+            return false;
         }
 
         function obterTextoPadraoBotaoConsulta() {
@@ -6444,6 +6455,12 @@
                     if (e.target.id === 'mat_whatsapp' || e.target.id === 'mat_whatsapp_confirm') {
                         atualizarFeedbackConfirmacaoWhatsapp();
                     }
+                    if (e.target.id === 'mat_whatsapp' && document.getElementById('chk_mesmo_whatsapp_resp')?.checked) {
+                        const rw = document.getElementById('mat_resp_whatsapp');
+                        const rwc = document.getElementById('mat_resp_whatsapp_confirm');
+                        if (rw) rw.value = e.target.value;
+                        if (rwc) rwc.value = e.target.value;
+                    }
                 });
                 input.addEventListener('paste', (e) => {
                     const txt = (e.clipboardData || window.clipboardData)?.getData('text') || '';
@@ -7411,39 +7428,45 @@
                 preencherSelect('mat_calcado', mat.tamanho_calcado);
                 preencherSelect('mat_turno', mat.turno);
 
-                carregarCidadesDoProjeto(projId);
-                const _allNucEd = [...(_cacheNucleos || []), ...(typeof NUCLEOS_CATALOGO_OFICIAL !== 'undefined' ? NUCLEOS_CATALOGO_OFICIAL : [])];
-                const _allEspEd = (_cacheEspacos && _cacheEspacos.length > 0) ? _cacheEspacos : (typeof ESPACOS_CATALOGO_OFICIAL !== 'undefined' ? ESPACOS_CATALOGO_OFICIAL : []);
-                const _nucEd = mat.nucleo_id ? _allNucEd.find(n => n && String(n.id) === String(mat.nucleo_id)) : null;
-                const cidAlvo = mat.cidade_treino || (_nucEd ? resolverCidadeDoNucleo(_nucEd, _allEspEd) : '') || '';
-                const selectCid = document.getElementById('select_cidade_filtro');
-                if (selectCid) {
-                    if (cidAlvo && selectCid.querySelector(`option[value="${cidAlvo}"]`)) {
-                        selectCid.value = cidAlvo;
-                    }
-                    carregarModalidadesDaCidade(selectCid.value, projId);
-
-                    setTimeout(() => {
-                        const targetModId = mat.modalidade_id || (_nucEd ? _nucEd.modalidade_id : null);
-                        const modCards = document.querySelectorAll('.modalidade-sport-card');
-                        let foundCard = null;
-                        modCards.forEach(card => {
-                            const cModId = card.getAttribute('data-mod-id');
-                            if (targetModId && String(cModId) === String(targetModId)) foundCard = card;
-                        });
-                        if (foundCard) foundCard.click();
+                if (window._lockedNucleoData && String(mat.nucleo_id) === String(window._lockedNucleoData.id)) {
+                    carregarCidadesDoProjeto(projId);
+                    aplicarTravaNucleoIndividualNaEtapa3(window._lockedNucleoData);
+                } else {
+                    restaurarEtapa3SemTravaNucleo();
+                    carregarCidadesDoProjeto(projId);
+                    const _allNucEd = [...(_cacheNucleos || []), ...(typeof NUCLEOS_CATALOGO_OFICIAL !== 'undefined' ? NUCLEOS_CATALOGO_OFICIAL : [])];
+                    const _allEspEd = (_cacheEspacos && _cacheEspacos.length > 0) ? _cacheEspacos : (typeof ESPACOS_CATALOGO_OFICIAL !== 'undefined' ? ESPACOS_CATALOGO_OFICIAL : []);
+                    const _nucEd = mat.nucleo_id ? _allNucEd.find(n => n && String(n.id) === String(mat.nucleo_id)) : null;
+                    const cidAlvo = mat.cidade_treino || (_nucEd ? resolverCidadeDoNucleo(_nucEd, _allEspEd) : '') || '';
+                    const selectCid = document.getElementById('select_cidade_filtro');
+                    if (selectCid) {
+                        if (cidAlvo && selectCid.querySelector(`option[value="${cidAlvo}"]`)) {
+                            selectCid.value = cidAlvo;
+                        }
+                        carregarModalidadesDaCidade(selectCid.value, projId);
 
                         setTimeout(() => {
-                            const targetNucId = mat.nucleo_id;
-                            const nucCards = document.querySelectorAll('.nucleo-square-tile');
-                            let foundNuc = null;
-                            nucCards.forEach(nc => {
-                                const cNucId = nc.getAttribute('data-id');
-                                if (targetNucId && String(cNucId) === String(targetNucId)) foundNuc = nc;
+                            const targetModId = mat.modalidade_id || (_nucEd ? _nucEd.modalidade_id : null);
+                            const modCards = document.querySelectorAll('.modalidade-sport-card');
+                            let foundCard = null;
+                            modCards.forEach(card => {
+                                const cModId = card.getAttribute('data-mod-id');
+                                if (targetModId && String(cModId) === String(targetModId)) foundCard = card;
                             });
-                            if (foundNuc) foundNuc.click();
+                            if (foundCard) foundCard.click();
+
+                            setTimeout(() => {
+                                const targetNucId = mat.nucleo_id;
+                                const nucCards = document.querySelectorAll('.nucleo-square-tile');
+                                let foundNuc = null;
+                                nucCards.forEach(nc => {
+                                    const cNucId = nc.getAttribute('data-id');
+                                    if (targetNucId && String(cNucId) === String(targetNucId)) foundNuc = nc;
+                                });
+                                if (foundNuc) foundNuc.click();
+                            }, 100);
                         }, 100);
-                    }, 100);
+                    }
                 }
 
                 irParaPasso(1);
@@ -7618,6 +7641,29 @@
                     container.appendChild(card);
                     if (window.lucide) lucide.createIcons();
                     return;
+                } else if (isLockedNucleoEsgotado() && !(currentMatriculasList || []).some(m => String(m.nucleo_id) === String(window._lockedNucleoData?.id))) {
+                    const nd = window._lockedNucleoData;
+                    if (secProjTitle) secProjTitle.textContent = 'Situação deste Núcleo';
+                    if (secProjDesc) secProjDesc.textContent = 'Status das vagas disponíveis neste núcleo.';
+                    const card = document.createElement('div');
+                    card.className = 'project-tile';
+                    card.style.gridColumn = '1 / -1';
+                    const nomeNuc = nd?.nome || 'selecionado';
+                    const inscritosNum = Number(nd?.inscritos) || 0;
+                    const totNum = Number(nd?.vagasTotais || nd?.vagas) || inscritosNum;
+                    card.innerHTML = `
+                        <div class="project-tile-top">
+                            <div class="project-badge-row">
+                                <span class="nucleo-vagas-pill is-esgotado">Vagas Esgotadas (${inscritosNum}/${totNum})</span>
+                                <span style="font-size: 11px; font-weight: 800; color: var(--c-verde-escuro);">GASCTPNA</span>
+                            </div>
+                            <h4 class="project-name-clean">Núcleo ${escapeHTML(nomeNuc)}</h4>
+                            <p class="project-desc-clean">Todas as vagas regulares e do cadastro de reserva (+10%) deste núcleo já foram preenchidas (${inscritosNum}/${totNum}). Quem já possui inscrição ativa neste núcleo pode consultar os dados acima em Suas Inscrições.</p>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                    if (window.lucide) lucide.createIcons();
+                    return;
                 } else {
                     if (secProjTitle) secProjTitle.textContent = 'Projetos com Inscrições Abertas';
                     if (secProjDesc) secProjDesc.textContent = 'Selecione um projeto para realizar sua matrícula oficial.';
@@ -7664,7 +7710,10 @@
                     if (jaInscrito) {
                         statusBadge = `<span class="badge-already-enrolled"><i data-lucide="check" style="width: 12px; height: 12px;"></i> Já Inscrito</span>`;
                     } else if (!naFaixa) {
-                        statusBadge = `<span class="badge-age-tag" style="color: var(--c-marrom-verm); border-color: rgba(137,57,6,0.2);">Idade fora da faixa</span>`;
+                        const faixaTxt = (min !== null && max !== null)
+                            ? ` (${min} a ${max} anos)`
+                            : (min !== null ? ` (mín. ${min} anos)` : (max !== null ? ` (até ${max} anos)` : ''));
+                        statusBadge = `<span class="badge-age-tag" style="color: var(--c-marrom-verm); border-color: rgba(137,57,6,0.2);">Idade fora da faixa${faixaTxt}</span>`;
                     } else if (min !== null && max !== null) {
                         statusBadge = `<span class="badge-age-tag">Faixa: ${min} a ${max} anos</span>`;
                     } else if (min !== null) {
@@ -7720,6 +7769,11 @@
         async function iniciarMatriculaNoProjeto(projId, projNome) {
             if (isLockedNucleoPausado()) {
                 alert(`As inscrições no Núcleo ${window._lockedNucleoData?.nome || 'selecionado'} estão pausadas pela coordenação pedagógica no momento.`);
+                return;
+            }
+            if (isLockedNucleoEsgotado()) {
+                const nd = window._lockedNucleoData;
+                alert(`O Núcleo ${nd?.nome || 'selecionado'} atingiu o limite máximo de vagas (${nd?.inscritos || 0}/${nd?.vagasTotais || nd?.vagas || 0}, incluindo 10% de cadastro de reserva).`);
                 return;
             }
             TelemetriaTracker.registrarInicioFormulario();
@@ -8387,6 +8441,8 @@
                     payload.documentos_urls = JSON.stringify([payload.laudo_medico_url]);
                 }
                 delete payload.email_confirm;
+                delete payload.whatsapp_confirm;
+                delete payload.resp_whatsapp_confirm;
 
                 // Coleta de respostas das perguntas complementares/extras
                 const respostasExtras = {};
@@ -8632,8 +8688,13 @@
 
         function irParaPasso(passo) {
             /* _v6Step3GuardApplied */
+            const isTravaNucleoAtiva = Boolean(window._lockedNucleoData && document.getElementById('blocoNucleoTravado')?.style.display === 'block');
             if (passo === 3 && !window._vagasSincronizadasReal && typeof window._aguardarVagasTempoRealV6 === 'function') {
                 window._aguardarVagasTempoRealV6().then(() => {
+                    if (window._lockedNucleoData && document.getElementById('blocoNucleoTravado')?.style.display === 'block') {
+                        aplicarTravaNucleoIndividualNaEtapa3(window._lockedNucleoData);
+                        return;
+                    }
                     const selCid = document.getElementById('select_cidade_filtro');
                     if (selCid && selCid.value && typeof carregarModalidadesDaCidade === 'function') {
                         const pId = currentSelectedProject?.id || document.getElementById('hidden_projeto_id')?.value;
@@ -8655,8 +8716,10 @@
                 }
             });
 
-            // Se for para a Etapa 3 e o select de cidades ainda não tiver opções carregadas:
-            if (passo === 3 && currentSelectedProject && currentSelectedProject.id) {
+            // Se for para a Etapa 3: reafirma trava individual (ou carrega cidades se fluxo aberto)
+            if (passo === 3 && isTravaNucleoAtiva && window._lockedNucleoData) {
+                aplicarTravaNucleoIndividualNaEtapa3(window._lockedNucleoData);
+            } else if (passo === 3 && currentSelectedProject && currentSelectedProject.id) {
                 const selectCid = document.getElementById('select_cidade_filtro');
                 if (!selectCid || selectCid.options.length <= 1) {
                     carregarCidadesDoProjeto(currentSelectedProject.id);
@@ -8890,8 +8953,9 @@
 
             // Validação da Etapa 3 (Modalidade, Núcleo Selecionado & Perguntas Complementares)
             if (passo === 3) {
+                const isTravado = document.getElementById('blocoNucleoTravado')?.style.display === 'block';
                 const selCidVal = document.getElementById('select_cidade_filtro');
-                if (selCidVal && !selCidVal.value) {
+                if (!isTravado && selCidVal && !selCidVal.value) {
                     animarErroCampo(selCidVal);
                     alert('Por favor, selecione primeiro a Cidade desejada.');
                     selCidVal.focus();
@@ -9728,8 +9792,8 @@
                 handle: '@gasctpna',
                 cor: '#0f172a',
                 destaque: '#24640a',
-                logo: 'https://plataformaintegra.com.br/logo_gasctpna.jpg',
-                host: 'https://gasctpna.plataformaintegra.com.br'
+                logo: 'https://gasctpna.com.br/logo_gasctpna.jpg',
+                host: 'https://gasctpna.com.br'
             };
 
             window.toggleNomeSocialField = function(chkId, wrapId, inputId) {
